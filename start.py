@@ -11,6 +11,8 @@ from torchvision import datasets, transforms
 import os
 from PIL import Image 
 
+device = 'cuda' if torch.cuda.is_available() else 'cpu'
+
 # Set image transformer
 simple_transform = transforms.Compose([
   transforms.Resize(28),
@@ -77,4 +79,97 @@ class_names = train_data.classes
 # Set Model
 model = TinyVGG(input_shape=1,
                 hidden_units=10,
-                output_shape=len(class_names))  
+                output_shape=len(class_names)).to(device)
+
+# Define Optimizer and Loss Function
+optimizer = torch.optim.SGD(model.parameters(), lr=0.01)
+loss_fn = nn.CrossEntropyLoss()
+
+# Accuracy function
+def get_accuracy(y_pred_labels, y_true):
+    return (y_pred_labels == y_true).float().mean().item()
+
+# Train Function
+def train(model, dataloader, loss_func, accuracy_func, optimizer, device=device):
+  """ Trains given model with given dataloader """
+  loss, acc = 0, 0
+
+  for X, y in iter(dataloader):
+    # Model to train mode & X, y to device
+    model.train()
+    X, y = X.to(device), y.to(device)
+
+    # Forward pass
+    y_logits = model(X)
+    y_labels = torch.argmax(y_logits, dim=1)
+
+    # Get accuracy
+    acc += accuracy_func(y_labels, y)
+
+    # Get Loss (How bad or model is) 
+    train_loss = loss_func(y_logits, y)
+    loss += train_loss
+
+    # Set all optimizer to zero to not add up last updated optimizers with newers
+    optimizer.zero_grad()
+
+    # Backpropagation (get every parameters gradient)
+    train_loss.backward()
+
+    # optimize parameters (using that gradients)
+    optimizer.step()
+  
+  loss /= len(dataloader)
+  acc /= len(dataloader)
+  return loss, acc
+
+# Test Function
+def test(model, dataloader, loss_func, accuracy_func, device=device):
+  """ Tests given model with given dataloader """
+  loss, acc = 0, 0
+  for X, y in iter(dataloader):
+    # Model to eval mode and X, y to device
+    model.eval()
+    X, y = X.to(device), y.to(device)
+
+    # Forward pass
+    y_logits = model(X)
+    y_labels = torch.argmax(y_logits, dim=1)
+
+    # Get accuracy
+    acc += accuracy_func(y_labels, y)
+
+    # get loss
+    loss += loss_func(y_logits, y)
+
+  loss /= len(dataloader)
+  acc /= len(dataloader)
+  return loss, acc
+
+# Train Loop Function
+def loop(model, train_dataloader, test_dataloader, loss_func, accuracy_func, optimizer, epochs:int, device=device):
+  """ Creates train loop """
+
+  results = {
+    "train_loss": [],
+    "train_acc": [],
+    "test_loss": [],
+    "test_acc": []
+  }
+
+  for epoch in range(epochs):
+    print(f"Epoch: {epoch + 1}")
+
+    train_loss, train_acc = train(model, train_dataloader, loss_func, accuracy_func, optimizer, device)
+    test_loss, test_acc = test(model, test_dataloader,loss_func, accuracy_func, device)
+
+    results['train_loss'].append(train_loss)
+    results['train_acc'].append(train_acc)
+    results['test_loss'].append(test_loss)
+    results['test_acc'].append(test_acc)
+    
+    print(f"Train Loss: {train_loss:.2f} | Train Acc: {train_acc*100:.2f}%\nTest Loss: {test_loss:.2f} | Test Acc: {test_acc*100:.2f}%")
+
+  return results
+
+results = loop(model, train_dataloader, test_dataloader, loss_fn, get_accuracy, optimizer, 5, device)
