@@ -10,6 +10,7 @@ from torchvision import datasets, transforms
 # Import other useful modules
 import os
 from PIL import Image 
+import matplotlib.pyplot as plt
 
 device = 'cuda' if torch.cuda.is_available() else 'cpu'
 
@@ -187,3 +188,23 @@ else:
   # Save model
   torch.save(model.state_dict(), model_path)
   print(f"Model has been saved")
+
+# Predict on first dataloader
+model.eval()
+with torch.inference_mode():
+  X, y = next(iter(train_dataloader))
+  y_pred = model(X).argmax(dim=1)
+
+# Visualize some data
+cols = 3
+rows = 3
+
+plt.figure(figsize=(7, 5))
+for i in range(cols*rows):
+  plt.subplot(rows, cols, i+1)
+  plt.title(f"Real: {class_names[y[i]]}\nPredicted: {class_names[y_pred[i]]}")
+  plt.imshow(X[i].permute(1,2,0), cmap='gray')
+  plt.axis("off")
+
+plt.tight_layout()
+plt.show()
