@@ -172,4 +172,18 @@ def loop(model, train_dataloader, test_dataloader, loss_func, accuracy_func, opt
 
   return results
 
-results = loop(model, train_dataloader, test_dataloader, loss_fn, get_accuracy, optimizer, 5, device)
+# Save and Load Model
+model_path = '/Users/tsiko/Desktop/practiceTorch/mnist_model.pth'
+
+if os.path.exists(model_path):
+  print(f"Loading Model...\npath: {model_path}")
+  # Load Model
+  model.load_state_dict(torch.load(model_path, weights_only=True))
+
+else:
+  print(f"Training Model...")
+  results = loop(model, train_dataloader, test_dataloader, loss_fn, get_accuracy, optimizer, 5, device)
+
+  # Save model
+  torch.save(model.state_dict(), model_path)
+  print(f"Model has been saved")
